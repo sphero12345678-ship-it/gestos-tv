@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gestos TV</title>
+<style>
+:root{--fondo:#101418;--panel:#1b2127;--linea:#f2efe6;--acento:#f7c600;--gris:#8b949c;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--fondo);color:var(--linea);font-family:system-ui,sans-serif;display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);user-select:none;-webkit-user-select:none}
+#resultado{padding:14px 16px 4px;font-size:28px;font-weight:700;min-height:50px}
+#detalle{padding:0 16px 8px;font-size:13px;color:var(--gris);min-height:20px}
+#escena{position:relative;flex:1;min-height:0;margin:0 16px 16px}
+#lienzo{position:absolute;inset:0;width:100%;height:100%;border-radius:20px;touch-action:none;
+  background:radial-gradient(circle at 25% 15%,#2f4466 0%,#141b26 45%,#05070a 100%)}
+#flota{position:absolute;left:10px;right:10px;bottom:10px;display:flex;flex-direction:column;gap:10px}
+/* Vidrio: desenfoque + saturación del fondo, borde fino y brillo superior */
+.vidrio{background:rgba(255,255,255,.09);-webkit-backdrop-filter:blur(20px) saturate(1.8);backdrop-filter:blur(20px) saturate(1.8);
+  border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 10px 28px rgba(0,0,0,.4);border-radius:26px}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.vidrio{background:rgba(27,33,39,.94)}}
+@media (prefers-reduced-transparency:reduce){.vidrio{background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none}}
+nav{display:flex;gap:6px;padding:6px}
+button{font:inherit;color:inherit;background:var(--panel);border:1px solid #333b43;border-radius:14px;padding:12px 16px;font-size:16px}
+nav button{flex:1;background:transparent;border:0;border-radius:20px}
+button.on{background:var(--acento);color:#101418;border-color:var(--acento)}
+nav button.on{box-shadow:0 2px 10px rgba(247,198,0,.35)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--linea);outline-offset:2px}
+section{padding:14px}
+section[hidden]{display:none}
+.fila{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.fila button{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18)}
+.fila button.on{background:var(--acento);border-color:var(--acento)}
+input{font:inherit;background:rgba(0,0,0,.35);color:var(--linea);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:12px;width:100%;margin-bottom:8px}
+.nota{margin:2px 0 8px;font-size:13px;color:#c5ccd2}
+</style>
+</head>
+<body>
+<div id="resultado" role="status">Dibuja una flecha</div>
+<div id="detalle"></div>
+<div id="escena">
+  <canvas id="lienzo" aria-label="Área de dibujo"></canvas>
+  <div id="flota">
+    <section id="pEnsenar" class="vidrio" hidden>
+      <p class="nota">Elige una dirección y dibuja flechas en el lienzo. Con unas 20 por dirección alcanza.</p>
+      <div class="fila" id="dirs"></div>
+      <div class="fila"><button id="entrenar">Entrenar</button><button id="borrarMuestras">Borrar muestras</button></div>
+      <p class="nota" id="estadoModelo"></p>
+    </section>
+    <section id="pAjustes" class="vidrio" hidden>
+      <input id="ip" inputmode="decimal" placeholder="IP del puente, por ejemplo 192.168.1.50" aria-label="IP del puente">
+      <div class="fila"><button id="guardarIp">Guardar</button><button id="probar">Probar con derecha</button></div>
+    </section>
+    <nav class="vidrio"><button id="borrar">Borrar</button><button id="bEnsenar">Enseñar</button><button id="bAjustes">Ajustes</button></nav>
+  </div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

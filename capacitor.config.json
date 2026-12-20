@@ -1,0 +1,7 @@
+{
+  "appId": "com.example.gestostv",
+  "appName": "Gestos TV",
+  "webDir": "dist",
+  "server": { "cleartext": true },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}
