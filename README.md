@@ -11,3 +11,7 @@ Si coinciden, se envía. Si discrepan, gana el más seguro y solo si supera 85 %
 Compilar: sube la carpeta a GitHub (rama main) y descarga los artefactos de Actions
 (`gestos-tv-apk` y `gestos-tv-ipa`). El IPA va sin firma: instálalo con Sideloadly o AltStore.
 Local: `npm install && npm run dev`.
+
+
+## Versión liquid
+Capacitor 8 (Node 22, JDK 21, Xcode 26). En iOS la barra inferior es nativa (Liquid Glass en iOS 26+) gracias a `@capawesome/capacitor-tab-bar` 0.1.x. En Android y web sigue la barra de vidrio CSS.

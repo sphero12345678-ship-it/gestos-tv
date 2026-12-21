@@ -22,6 +22,10 @@ body{background:var(--fondo);color:var(--linea);font-family:system-ui,sans-serif
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.vidrio{background:rgba(27,33,39,.94)}}
 @media (prefers-reduced-transparency:reduce){.vidrio{background:var(--panel);-webkit-backdrop-filter:none;backdrop-filter:none}}
 nav{display:flex;gap:6px;padding:6px}
+.solo-ios{display:none}
+html.ios .solo-ios{display:block}
+html.ios nav{display:none}
+#borrarFlota{position:absolute;top:10px;right:10px;padding:8px 18px;border-radius:20px;font-size:15px;color:var(--linea)}
 button{font:inherit;color:inherit;background:var(--panel);border:1px solid #333b43;border-radius:14px;padding:12px 16px;font-size:16px}
 nav button{flex:1;background:transparent;border:0;border-radius:20px}
 button.on{background:var(--acento);color:#101418;border-color:var(--acento)}
@@ -41,6 +45,7 @@ input{font:inherit;background:rgba(0,0,0,.35);color:var(--linea);border:1px soli
 <div id="detalle"></div>
 <div id="escena">
   <canvas id="lienzo" aria-label="Área de dibujo"></canvas>
+  <button id="borrarFlota" class="vidrio solo-ios">Borrar</button>
   <div id="flota">
     <section id="pEnsenar" class="vidrio" hidden>
       <p class="nota">Elige una dirección y dibuja flechas en el lienzo. Con unas 20 por dirección alcanza.</p>

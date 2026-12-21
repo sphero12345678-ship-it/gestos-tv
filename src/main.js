@@ -1,5 +1,7 @@
 import { classifyGeometry } from './geometry.js';
 import * as M from './model.js';
+import { Capacitor } from '@capacitor/core';
+import { TabBar } from '@capawesome/capacitor-tab-bar';
 
 const $ = id => document.getElementById(id);
 const cv = $('lienzo'), ctx = cv.getContext('2d');
@@ -98,13 +100,33 @@ M.loadSaved().then(ok => { $('estadoModelo').textContent = ok ? 'Modelo cargado'
 
 // ---- Botones y ajustes ----
 $('borrar').onclick = limpiar;
-$('bEnsenar').onclick = () => {
-  ensenando = !ensenando; $('pEnsenar').hidden = !ensenando; $('bEnsenar').classList.toggle('on', ensenando);
-  if (ensenando) $('pAjustes').hidden = true;
-};
-$('bAjustes').onclick = () => {
-  const abrir = $('pAjustes').hidden; $('pAjustes').hidden = !abrir;
-  if (abrir) { ensenando = false; $('pEnsenar').hidden = true; $('bEnsenar').classList.remove('on'); }
-};
+let vista = 'dibujar';
+function mostrar(v) {
+  vista = v; ensenando = v === 'ensenar';
+  $('pEnsenar').hidden = v !== 'ensenar'; $('pAjustes').hidden = v !== 'ajustes';
+  $('bEnsenar').classList.toggle('on', v === 'ensenar'); $('bAjustes').classList.toggle('on', v === 'ajustes');
+}
+$('bEnsenar').onclick = () => mostrar(vista === 'ensenar' ? 'dibujar' : 'ensenar');
+$('bAjustes').onclick = () => mostrar(vista === 'ajustes' ? 'dibujar' : 'ajustes');
+$('borrarFlota').onclick = limpiar;
 $('guardarIp').onclick = () => { ip = $('ip').value.trim(); localStorage.setItem('gestos.ip', ip); msg('IP guardada', ip); };
 $('probar').onclick = () => { msg('Probando…', ''); enviar('RIGHT'); };
+
+// ---- iOS: barra de pestañas nativa con Liquid Glass (iOS 26 o superior; en versiones previas usa la clásica) ----
+if (Capacitor.getPlatform() === 'ios') {
+  document.documentElement.classList.add('ios');
+  (async () => {
+    try {
+      await TabBar.addListener('tabSelected', ({ id }) => mostrar(id));
+      await TabBar.setTabs({
+        tabs: [
+          { id: 'dibujar', title: 'Dibujar', systemImage: 'pencil' },
+          { id: 'ensenar', title: 'Enseñar', systemImage: 'graduationcap.fill' },
+          { id: 'ajustes', title: 'Ajustes', systemImage: 'gearshape.fill' },
+        ],
+        selectedTabId: 'dibujar',
+      });
+      await TabBar.show();
+    } catch (_) { document.documentElement.classList.remove('ios'); } // si falla, vuelve la barra web
+  })();
+}

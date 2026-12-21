@@ -2,7 +2,7 @@ name: Build APK e IPA
 
 on:
   push:
-    branches: [main]
+    branches: [main, liquid]
   workflow_dispatch:
 
 jobs:
@@ -11,9 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with: { node-version: 22 }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
+        with: { distribution: temurin, java-version: 21 }
       - run: npm install
       - run: npm run build
       - run: npx cap add android
@@ -30,10 +30,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
+        with: { node-version: 22 }
       - run: npm install
       - run: npm run build
-      - run: npx cap add ios
+      - run: npx cap add ios --packagemanager CocoaPods
       - name: Permisos de red local
         run: |
           /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string Enviar comandos al puente IR de tu red" ios/App/App/Info.plist
