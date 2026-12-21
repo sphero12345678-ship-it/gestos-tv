@@ -130,3 +130,8 @@ if (Capacitor.getPlatform() === 'ios') {
     } catch (_) { document.documentElement.classList.remove('ios'); } // si falla, vuelve la barra web
   })();
 }
+
+// Bloquear el zoom por pellizco en iOS (ignora user-scalable=no)
+['gesturestart', 'gesturechange', 'gestureend'].forEach(t =>
+  document.addEventListener(t, e => e.preventDefault()));
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
