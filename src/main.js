@@ -50,15 +50,17 @@ function terminar() {
 
 // ---- Decisión: geometría + modelo ----
 function decidir(validos) {
-  const g = classifyGeometry(validos);
+  const usaGeo = $('geo').checked;
+  const g = usaGeo ? classifyGeometry(validos) : null;
   const m = M.hasModel() ? M.predict(validos) : null;
   let res = null;
-  if (g && m && g.label === m.label) res = { label: g.label, conf: Math.max(g.conf, m.conf) };
+  if (!usaGeo) res = m && m.conf >= 0.7 ? m : null;                              // solo modelo
+  else if (g && m && g.label === m.label) res = { label: g.label, conf: Math.max(g.conf, m.conf) };
   else if (g && !m) res = g.conf >= 0.6 ? g : null;
   else if (!g && m) res = m.conf >= 0.8 ? m : null;
   else if (g && m) { const w = g.conf >= m.conf ? g : m; res = w.conf >= 0.85 ? w : null; }
   const f = x => (x ? `${x.label} ${Math.round(x.conf * 100)} %` : '—');
-  const detalle = `geometría: ${f(g)} · modelo: ${M.hasModel() ? f(m) : 'sin entrenar'}`;
+  const detalle = `refuerzo ${usaGeo ? 'activado' : 'desactivado'} · geometría: ${usaGeo ? f(g) : 'apagada'} · modelo: ${M.hasModel() ? f(m) : 'no disponible'}`;
   if (!res) return msg('No estoy seguro, intenta de nuevo', detalle);
   msg(`${FLECHA[res.label]} ${res.label}`, detalle);
   enviar(KEY[res.label]);
@@ -96,7 +98,11 @@ $('entrenar').onclick = async () => {
   } catch (err) { $('estadoModelo').textContent = 'Error al entrenar: ' + err.message; }
 };
 $('borrarMuestras').onclick = () => { muestras = []; localStorage.removeItem('gestos.muestras'); contadores(); };
-M.loadSaved().then(ok => { $('estadoModelo').textContent = ok ? 'Modelo cargado' : 'Sin modelo: usa solo geometría'; });
+const fuenteTxt = { guardado: 'Modelo afinado con tus muestras', base: 'Modelo base cargado' };
+M.loadSaved().then(f => { $('estadoModelo').textContent = fuenteTxt[f] || 'Sin modelo: solo geometría'; });
+$('restablecer').onclick = async () => { $('estadoModelo').textContent = (await M.resetBase()) ? 'Modelo base restablecido' : 'No se pudo cargar el modelo base'; };
+$('geo').checked = localStorage.getItem('gestos.geo') !== '0';
+$('geo').onchange = () => { localStorage.setItem('gestos.geo', $('geo').checked ? '1' : '0'); $('detalle').textContent = 'Refuerzo geométrico ' + ($('geo').checked ? 'activado' : 'desactivado'); };
 
 // ---- Botones y ajustes ----
 $('borrar').onclick = limpiar;
@@ -132,6 +138,5 @@ if (Capacitor.getPlatform() === 'ios') {
 }
 
 // Bloquear el zoom por pellizco en iOS (ignora user-scalable=no)
-['gesturestart', 'gesturechange', 'gestureend'].forEach(t =>
-  document.addEventListener(t, e => e.preventDefault()));
+['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault()));
 document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });

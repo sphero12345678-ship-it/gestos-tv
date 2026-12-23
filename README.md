@@ -15,3 +15,8 @@ Local: `npm install && npm run dev`.
 
 ## Versión liquid
 Capacitor 8 (Node 22, JDK 21, Xcode 26). En iOS la barra inferior es nativa (Liquid Glass en iOS 26+) gracias a `@capawesome/capacitor-tab-bar` 0.1.x. En Android y web sigue la barra de vidrio CSS.
+
+## Modelo base y refuerzo
+`public/modelo-base/` es un modelo entrenado con tus dibujos (`node tools/entrenar-base.mjs CARPETA_JPG 30`).
+En Ajustes, "Refuerzo geométrico" combina el modelo con la geometría del trazo; apagado, decide solo el modelo.
+"Enseñar" afina el modelo con tus muestras y "Volver al modelo base" descarta ese ajuste.

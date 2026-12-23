@@ -1,69 +1,76 @@
-// Modelo pequeño que se entrena en el propio celular con los dibujos del usuario.
+// Modelo base (entrenado con tus dibujos) que se puede afinar en el propio celular.
 import * as tf from '@tensorflow/tfjs';
+import { N, deformar, azar } from './features.js';
+import { entrada } from './raster.js';
 
 export const LABELS = ['arriba', 'abajo', 'derecha', 'izquierda'];
-const N = 28, AUG = 12, EPOCHS = 25, RUTA = 'indexeddb://gestos-tv';
-const cv = document.createElement('canvas'); cv.width = cv.height = N;
-const cx = cv.getContext('2d', { willReadFrequently: true });
+const RUTA = 'indexeddb://gestos-tv', BASE = 'modelo-base/model.json';
 let model = null;
 
-// Dibuja los trazos centrados y a escala en 28x28; con aug aplica giro, escala y desplazamiento leves.
-function render(strokes, aug) {
-  const pts = strokes.flat();
-  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (const p of pts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
-  const s = Math.max(x1 - x0, y1 - y0, 1) * 1.2, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-  const r = k => (aug ? (Math.random() - 0.5) * k : 0);
-  const rot = r(0.35), sc = aug ? 0.85 + Math.random() * 0.25 : 1, jx = r(0.1), jy = r(0.1);
-  const co = Math.cos(rot), si = Math.sin(rot);
-  cx.fillStyle = '#000'; cx.fillRect(0, 0, N, N);
-  cx.strokeStyle = '#fff'; cx.lineWidth = 2.2; cx.lineCap = 'round'; cx.lineJoin = 'round';
-  for (const st of strokes) {
-    cx.beginPath();
-    st.forEach((p, i) => {
-      const u = (p.x - mx) / s * sc, v = (p.y - my) / s * sc;
-      const X = (u * co - v * si + 0.5 + jx) * N, Y = (u * si + v * co + 0.5 + jy) * N;
-      i ? cx.lineTo(X, Y) : cx.moveTo(X, Y);
-    });
-    cx.stroke();
-  }
-  return tf.tidy(() => tf.browser.fromPixels(cv, 1).toFloat().div(255));
-}
-
-function build() {
+export function construir() {
   const m = tf.sequential();
-  m.add(tf.layers.conv2d({ inputShape: [N, N, 1], filters: 8, kernelSize: 3, activation: 'relu' }));
-  m.add(tf.layers.maxPooling2d({ poolSize: 2 }));
-  m.add(tf.layers.conv2d({ filters: 16, kernelSize: 3, activation: 'relu' }));
-  m.add(tf.layers.maxPooling2d({ poolSize: 2 }));
-  m.add(tf.layers.flatten());
-  m.add(tf.layers.dense({ units: 32, activation: 'relu' }));
+  m.add(tf.layers.flatten({ inputShape: [N, N, 1] }));
+  m.add(tf.layers.dense({ units: 128, activation: 'relu' }));
+  m.add(tf.layers.dropout({ rate: 0.3 }));
+  m.add(tf.layers.dense({ units: 48, activation: 'relu' }));
   m.add(tf.layers.dense({ units: 4, activation: 'softmax' }));
-  m.compile({ optimizer: tf.train.adam(0.003), loss: 'categoricalCrossentropy', metrics: ['accuracy'] });
   return m;
 }
+const compilar = (m, lr) => m.compile({ optimizer: tf.train.adam(lr), loss: 'categoricalCrossentropy', metrics: ['accuracy'] });
 
-export async function train(samples, onProgress) {
+// Un espejo horizontal cambia derecha<->izquierda y uno vertical arriba<->abajo: así se equilibran las clases.
+const etiquetaEspejo = (y, h, v) => { if (h && (y === 2 || y === 3)) y = 5 - y; if (v && (y === 0 || y === 1)) y = 1 - y; return y; };
+function conjunto(items, porClase) {
   const xs = [], ys = [];
-  for (const s of samples) for (let k = 0; k < AUG; k++) { xs.push(render(s.strokes, k > 0)); ys.push(LABELS.indexOf(s.label)); }
-  const X = tf.stack(xs); xs.forEach(t => t.dispose());
-  const Y = tf.oneHot(tf.tensor1d(ys, 'int32'), 4);
-  model = build();
-  await model.fit(X, Y, { epochs: EPOCHS, batchSize: 32, shuffle: true,
-    callbacks: { onEpochEnd: (e, l) => onProgress(e + 1, EPOCHS, l.acc ?? l.accuracy) } });
-  X.dispose(); Y.dispose();
-  await model.save(RUTA);
+  for (let c = 0; c < 4; c++) {
+    const cand = [];
+    items.forEach((it, i) => { for (const h of [false, true]) for (const v of [false, true]) if (etiquetaEspejo(it.y, h, v) === c) cand.push([i, h, v]); });
+    if (!cand.length) continue;
+    for (let k = 0; k < porClase; k++) {
+      const [i, h, v] = cand[Math.floor(Math.random() * cand.length)];
+      xs.push(deformar(items[i].f, { ...azar(), flipH: h, flipV: v })); ys.push(c);
+    }
+  }
+  const flat = new Float32Array(xs.length * N * N);
+  xs.forEach((f, i) => flat.set(f, i * N * N));
+  return { xs: tf.tensor4d(flat, [xs.length, N, N, 1]), ys: tf.oneHot(tf.tensor1d(ys, 'int32'), 4) };
 }
 
-export async function loadSaved() {
-  try { model = await tf.loadLayersModel(RUTA); return true; } catch (_) { return false; }
+// items: [{ f: Float32Array N*N, y: 0..3 }]
+export async function entrenar(items, { epocas = 25, lr = 0.003, porClase = 400, afinar = false, alCerrarEpoca } = {}) {
+  const { xs, ys } = conjunto(items, porClase);
+  if (!(afinar && model)) model = construir();
+  compilar(model, lr);
+  try {
+    await model.fit(xs, ys, { epochs: epocas, batchSize: 32, shuffle: true,
+      callbacks: { onEpochEnd: (e, l) => alCerrarEpoca && alCerrarEpoca(e + 1, epocas, l.acc ?? l.accuracy) } });
+  } finally { xs.dispose(); ys.dispose(); }
 }
-export const hasModel = () => !!model;
-
-export function predict(strokes) {
+function clasificar(f) {
   return tf.tidy(() => {
-    const p = model.predict(render(strokes, false).expandDims(0)).dataSync();
+    const p = model.predict(tf.tensor4d(f, [1, N, N, 1])).dataSync();
     let i = 0; for (let k = 1; k < 4; k++) if (p[k] > p[i]) i = k;
-    return { label: LABELS[i], conf: p[i] };
+    return { i, conf: p[i] };
   });
 }
+export function evaluar(items) {
+  const cm = [0, 1, 2, 3].map(() => [0, 0, 0, 0]); let ok = 0;
+  for (const it of items) { const p = clasificar(it.f); cm[it.y][p.i]++; if (p.i === it.y) ok++; }
+  return { acc: ok / items.length, cm };
+}
+export const guardarEn = destino => model.save(destino);
+
+// ---- Uso dentro de la app ----
+export async function train(samples, onProgress) {
+  const items = samples.map(s => ({ f: entrada(s.strokes), y: LABELS.indexOf(s.label) }));
+  await entrenar(items, { afinar: !!model, epocas: model ? 12 : 25, lr: model ? 0.0005 : 0.003, porClase: 300, alCerrarEpoca: onProgress });
+  await model.save(RUTA);
+}
+async function cargarBase() { try { model = await tf.loadLayersModel(BASE); return true; } catch (_) { return false; } }
+export async function loadSaved() {
+  try { model = await tf.loadLayersModel(RUTA); return 'guardado'; } catch (_) { /* no hay uno afinado */ }
+  return (await cargarBase()) ? 'base' : null;
+}
+export async function resetBase() { try { await tf.io.removeModel(RUTA); } catch (_) {} return cargarBase(); }
+export const hasModel = () => !!model;
+export function predict(strokes) { const r = clasificar(entrada(strokes)); return { label: LABELS[r.i], conf: r.conf }; }
